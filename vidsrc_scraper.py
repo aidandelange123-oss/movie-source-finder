@@ -2,6 +2,7 @@
 """
 VidSrc Scraper - Scrape video streams from VidSrc based on TMDB ID
 Supports both Movies and TV Shows
+Now integrated with Vidc - Advanced Proxy Layer for maximum reliability
 """
 
 import requests
@@ -9,9 +10,16 @@ import re
 import json
 from urllib.parse import urlparse, parse_qs
 
+# Import the Vidc proxy for enhanced reliability
+try:
+    from vidc_proxy import VidcProxy, ProxyConfig
+    VIDC_AVAILABLE = True
+except ImportError:
+    VIDC_AVAILABLE = False
+
 
 class VidSrcScraper:
-    """Scraper for VidSrc streaming links"""
+    """Scraper for VidSrc streaming links with Vidc proxy integration"""
     
     # Multiple VidSrc domains to try (some may be blocked or unavailable)
     DOMAINS = [
@@ -23,15 +31,40 @@ class VidSrcScraper:
         "https://multiembed.mov",
     ]
     
-    def __init__(self):
-        self.session = requests.Session()
-        self.session.headers.update({
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.5',
-            'Referer': f'{self.DOMAINS[0]}/',
-            'X-Requested-With': 'XMLHttpRequest',
-        })
+    def __init__(self, use_vidc_proxy: bool = True):
+        """
+        Initialize the scraper
+        
+        Args:
+            use_vidc_proxy: If True, use the advanced Vidc proxy layer for maximum reliability
+        """
+        self.use_vidc_proxy = use_vidc_proxy and VIDC_AVAILABLE
+        
+        if self.use_vidc_proxy:
+            # Use the advanced Vidc proxy
+            config = ProxyConfig(
+                max_retries=5,
+                timeout=15.0,
+                base_delay=0.5,
+                max_delay=3.0,
+                enable_user_agent_rotation=True,
+                enable_referer_spoofing=True,
+                enable_request_delay=True,
+                debug_mode=False
+            )
+            self.proxy = VidcProxy(config)
+            self.session = self.proxy.session
+        else:
+            # Fallback to basic requests session
+            self.session = requests.Session()
+            self.session.headers.update({
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+                'Accept-Language': 'en-US,en;q=0.5',
+                'Referer': f'{self.DOMAINS[0]}/',
+                'X-Requested-With': 'XMLHttpRequest',
+            })
+        
         self.base_url = None
     
     def _get_working_domain(self) -> str:
@@ -39,6 +72,12 @@ class VidSrcScraper:
         if self.base_url:
             return self.base_url
         
+        # If using Vidc proxy, let it handle domain selection
+        if self.use_vidc_proxy:
+            self.base_url = self.DOMAINS[0]  # Proxy will handle actual domain selection
+            return self.base_url
+        
+        # Traditional fallback method without proxy
         for domain in self.DOMAINS:
             try:
                 response = self.session.get(domain, timeout=5)
@@ -125,8 +164,15 @@ class VidSrcScraper:
         base_url = self.base_url or self.DOMAINS[0]
         
         try:
-            response = self.session.get(url, timeout=10)
-            response.raise_for_status()
+            # Use Vidc proxy if available, otherwise use regular session
+            if self.use_vidc_proxy and hasattr(self, 'proxy'):
+                response = self.proxy.get(url, timeout=15)
+                if response is None:
+                    print(f"Vidc proxy failed to fetch {url}")
+                    return []
+            else:
+                response = self.session.get(url, timeout=10)
+                response.raise_for_status()
             
             html = response.text
             
@@ -212,6 +258,9 @@ class VidSrcScraper:
             
         except requests.RequestException as e:
             print(f"Error fetching {url}: {e}")
+            return []
+        except Exception as e:
+            print(f"Unexpected error fetching {url}: {e}")
             return []
     
     def _detect_quality(self, url: str) -> str:

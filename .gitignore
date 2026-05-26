@@ -1,31 +1,43 @@
-```
-# Python
-__pycache__/
+```gitignore
+# Compiled Python files
 *.pyc
-*.pyo
-*.pyd
+__pycache__/
 
-# Logs and temp files
-*.log
-*.tmp
-*.swp
-
-# Environment
+# Virtual environments
+venv/
+.venv/
 .env
 .env.local
 *.env.*
 
-# Editors
+# Logs
+*.log
+
+# Editor/IDE files
 .vscode/
 .idea/
+*.swp
+*.swo
+*.tmp
 
-# Dependencies
-.venv/
-venv/
-node_modules/
-
-# Build artifacts
+# Build/dist directories
 dist/
 build/
 target/
+
+# Coverage reports
+coverage/
+htmlcov/
+.coverage
+
+# Dependency cache
+.mypy_cache/
+.pytest_cache/
+.npm
+.yarn
+node_modules/
+
+# System files
+.DS_Store
+Thumbs.db
 ```
