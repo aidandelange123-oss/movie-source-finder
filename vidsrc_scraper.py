@@ -2,7 +2,40 @@
 """
 VidSrc Scraper - Scrape video streams from VidSrc based on TMDB ID
 Supports both Movies and TV Shows
+
+Auto-installs required dependencies if missing.
 """
+
+import sys
+import subprocess
+
+
+def check_and_install_dependencies():
+    """Check and install required Python packages."""
+    required_packages = {
+        'requests': 'requests>=2.32.0',
+    }
+    
+    missing = []
+    for package, install_name in required_packages.items():
+        try:
+            __import__(package)
+        except ImportError:
+            missing.append(install_name)
+    
+    if missing:
+        print("Installing required dependencies...")
+        try:
+            subprocess.check_call([sys.executable, "-m", "pip", "install", "--quiet"] + missing)
+            print("Dependencies installed successfully!")
+        except subprocess.CalledProcessError as e:
+            print(f"Error installing dependencies: {e}")
+            print("Please install manually: pip install " + " ".join(missing))
+            sys.exit(1)
+
+
+# Install dependencies before importing other modules
+check_and_install_dependencies()
 
 import requests
 import re
